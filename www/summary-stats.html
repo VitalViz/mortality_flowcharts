@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dataset: summary statistics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f7f8;--surface:#ffffff;--ink:#15262e;--ink-soft:#52656d;--line:#cdd8dc;
+  --head:#e8eef0;--calc:#e6f0f3;--q:#1b57c7;--q-tint:#e6eefc;--e:#0c6b5f;--e-tint:#dcf2ed;
+  --warn:#8a4b00;--warn-tint:#fdf0dd;--bad:#b3261e;--focus:#1b57c7;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+    --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+    --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+  --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+  --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 40px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.6rem,4vw,2.1rem);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0 0 10px}
+.intro{margin:0;color:var(--ink-soft);max-width:68ch}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 6px}
+.btn{font:inherit;font-weight:500;font-size:.95rem;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--ink-soft)}
+.btn.primary{background:var(--q);border-color:var(--q);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#0d1b36}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#0d1b36}}
+.btn.armed{border-color:var(--bad);color:var(--bad)}
+.spacer{flex:1}
+.status{min-height:1.5em;margin:4px 0 12px;font-size:.92rem;color:var(--e);font-weight:500}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;color:var(--ink-soft);margin:0 0 14px;align-items:center}
+.sw{display:inline-block;width:26px;height:14px;border:1px solid var(--line);vertical-align:-2px;margin-right:6px;border-radius:3px}
+.sw.in{background:var(--surface)} .sw.calc{background:var(--calc)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.panel>:last-child{margin-bottom:0}
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.grids>.panel{margin:0}
+.scroll{overflow-x:auto}
+label.lbl{display:block;font-weight:500;margin:0 0 4px}
+textarea,input.txt,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{resize:vertical}
+.tbl{width:100%;border-collapse:collapse;font-size:.95rem}
+.tbl th,.tbl td{border:1px solid var(--line);padding:0;text-align:right}
+.tbl thead th{background:var(--head);padding:6px 8px;font-weight:600;text-align:center}
+.tbl tbody th,.tbl tfoot th{text-align:left;font-weight:500;padding:6px 10px;background:var(--surface);white-space:nowrap}
+.tbl tfoot th,.tbl tfoot td{font-weight:600}
+.tbl td input{width:100%;min-width:84px;border:0;background:var(--surface);color:var(--ink);text-align:right;padding:6px 8px;font:inherit;border-radius:0}
+.tbl td input:read-only{background:var(--calc)}
+.tbl td.calc{background:var(--calc);padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td input[aria-invalid="true"]{outline:2px solid var(--bad);outline-offset:-2px}
+.tbl tr.sec th{background:var(--head);text-align:left;font-weight:600;padding:6px 10px}
+.note{margin:10px 0 0;font-size:.9rem;color:var(--ink-soft)}
+.note.warn{color:var(--warn);background:var(--warn-tint);padding:6px 10px;border-radius:8px}
+.foot{margin-top:18px;font-size:.85rem;color:var(--ink-soft);max-width:72ch}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--q-tint);border-color:var(--q);color:var(--q)}
+ol.steps{margin:6px 0 0;padding-left:22px} ol.steps li{margin-bottom:4px}
+.r{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:8px 16px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.r:first-of-type{border-top:0}
+.rl{color:var(--ink-soft);font-size:.92rem}
+.fs{display:flex;flex-wrap:wrap;gap:10px}
+.f{display:flex;flex-direction:column;font-size:.85rem;color:var(--ink-soft);flex:1 1 130px;max-width:210px}
+.f input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;width:100%}
+.f input[aria-invalid="true"]{outline:2px solid var(--bad)}
+.f .out{font:inherit;color:var(--ink);background:var(--calc);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;min-height:2.3em;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.r{grid-template-columns:1fr}.grids{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Dataset: summary statistics</h1><p class="intro">Use this page to keep a record of summary statistics and attributes of the dataset. Many of these values are needed while working through the flowchart questions, and as part of the data usability statements.</p></header>
+<div class="toolbar">
+  <button class="btn primary" id="dl" type="button">Download CSV</button>
+  <button class="btn" id="cp" type="button">Copy CSV</button>
+  <button class="btn" id="clr" type="button">Clear entries</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<p class="legend"><span><i class="sw in"></i>Enter data</span><span><i class="sw calc"></i>Calculated</span><span>Tip: you can paste a block of cells copied from Excel.</span></p>
+<main>
+
+<section class="panel"><label class="lbl" for="period">Time period the data refers to</label>
+<input class="txt" id="period" placeholder="Be specific: include days, months and year(s) where possible"></section>
+<div id="blocks"></div>
+<p class="note warn" id="bad" hidden>Some entries are not valid numbers. Use whole numbers of zero or more.</p>
+
+</main>
+<p class="foot">Nothing you enter on this page is sent anywhere or saved. Download the CSV to keep your entries. Vital Strategies · Data for Health</p>
+</div>
+<script>
+
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function num(v){if(v==null)return NaN;var s=String(v).replace(/[,\s\u00a0]/g,'').replace(/%$/,'');if(s==='')return NaN;var n=Number(s);return isFinite(n)?n:NaN}
+function fmt(n,d){if(n==null||!isFinite(n))return '';return n.toLocaleString('en-US',{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function val(n){return (n==null||!isFinite(n))?'':n}
+function csvCell(v){if(v==null)v='';v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function toCsv(rows){return rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n')}
+function stamp(){var d=new Date();function p(x){return (x<10?'0':'')+x}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function download(name,text){
+  var blob=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function copyText(text,ok,fail){
+  function fallback(){
+    var t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';
+    document.body.appendChild(t);t.select();var done=false;
+    try{done=document.execCommand('copy')}catch(e){}
+    t.remove();done?ok():fail();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback)}else{fallback()}
+}
+function say(msg){var s=$('#status');if(s){s.textContent=msg;clearTimeout(say.t);say.t=setTimeout(function(){s.textContent=''},6000)}}
+function inp(r,c,label,extra){
+  return '<input type="text" inputmode="decimal" autocomplete="off" data-r="'+r+'" data-c="'+c+'" aria-label="'+label.replace(/"/g,'&quot;')+'"'+(extra||'')+'>';
+}
+function readGrid(root){var g=[];$$('input[data-r]',root).forEach(function(el){var r=+el.dataset.r,c=+el.dataset.c;(g[r]=g[r]||[])[c]=num(el.value)});return g}
+function flagInvalid(root,min){
+  var any=false;
+  $$('input[data-r],input.numin',root).forEach(function(el){
+    var v=el.value.trim();var bad=v!==''&&(isNaN(num(v))||num(v)<(min==null?0:min));
+    el.setAttribute('aria-invalid',bad?'true':'false');if(bad)any=true;
+  });
+  return any;
+}
+function enablePaste(root){
+  root.addEventListener('paste',function(e){
+    var t=e.target;if(!t||!t.matches||!t.matches('input[data-r]'))return;
+    var text=(e.clipboardData||window.clipboardData).getData('text');
+    if(!/[\t\n]/.test(text.replace(/\s+$/,'')))return;
+    e.preventDefault();
+    var rows=text.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(function(l){return l.split('\t')});
+    var r0=+t.dataset.r,c0=+t.dataset.c;
+    rows.forEach(function(cells,i){cells.forEach(function(v,j){
+      var el=root.querySelector('input[data-r="'+(r0+i)+'"][data-c="'+(c0+j)+'"]');
+      if(el&&!el.readOnly){el.value=v.trim()}
+    })});
+    root.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
+function wireToolbar(o){
+  $('#dl').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    download(o.name+'-'+stamp()+'.csv',toCsv(rows));say('CSV downloaded. If nothing happened, use Copy CSV or open this page in its own browser tab.');
+  });
+  $('#cp').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    copyText(toCsv(rows),function(){say('CSV copied. Paste it into a text file or spreadsheet.')},function(){say('Copy was blocked by the browser. Use Download CSV instead.')});
+  });
+  var clr=$('#clr'),armed=false,tm;
+  clr.addEventListener('click',function(){
+    if(!armed){armed=true;clr.textContent='Click again to clear all entries';clr.classList.add('armed');tm=setTimeout(reset,4000);return}
+    reset();o.clear();say('Entries cleared.');
+  });
+  function reset(){armed=false;clearTimeout(tm);clr.textContent='Clear entries';clr.classList.remove('armed')}
+}
+function wireTabs(){
+  var tabs=$$('[role="tab"]');
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);$('#'+x.getAttribute('aria-controls')).hidden=!on});
+  })});
+}
+
+
+var SEX=['Males','Females'],AGE5=['Aged <5 years','Aged 5+ years'],VAA=['Infants','Children','Adults'];
+var MISS=[['Number of records missing age ONLY','% missing age'],['Number of records missing sex ONLY','% missing sex'],['Number of records missing age AND sex','% missing age and sex'],['Number of records missing age OR sex','% missing age or sex']];
+var BLOCKS=[
+ {id:'reg',t:'Number of registered deaths in the time period',g:[['By sex',SEX],['By broad age group',AGE5]]},
+ {id:'hs',t:'Number of deaths recorded by the health system in the time period',g:[['By sex',SEX],['By broad age group',AGE5]]},
+ {id:'mc',t:'Number of deaths with cause of death certified through medical certification',g:[['By sex',SEX],['By broad age group',AGE5]]},
+ {id:'va',t:'Number of deaths with a VA performed in the time period',g:[['By sex',SEX],['By broad age group',VAA]]},
+ {id:'wf',t:'Number of deaths in the working dataset (fact of death)',g:[['By sex',SEX],['By broad age group',AGE5]],miss:true},
+ {id:'wm',t:'Number of deaths in the working dataset (medical certification)',g:[['By sex',SEX],['By broad age group',AGE5],['By broad age group (VA deaths only)',VAA]],miss:true},
+ {id:'wv',t:'Number of deaths in the working dataset (verbal autopsy)',g:[['By sex',SEX],['By broad age group',VAA]],miss:true}
+];
+function field(key,label){return '<label class="f">'+label+'<input class="numin" inputmode="decimal" autocomplete="off" data-key="'+key+'" aria-label="'+label+'"></label>'}
+var h='';
+BLOCKS.forEach(function(b){
+  h+='<section class="panel" id="b-'+b.id+'"><h2>'+b.t+'</h2>';
+  h+='<div class="r"><span class="rl">Total</span><div class="fs">'+field(b.id+'.tot','Total')+'</div></div>';
+  b.g.forEach(function(g,gi){h+='<div class="r"><span class="rl">'+g[0]+'</span><div class="fs">'+g[1].map(function(l,li){return field(b.id+'.'+gi+'.'+li,l)}).join('')+'</div></div>'});
+  if(b.miss){MISS.forEach(function(m,mi){h+='<div class="r"><span class="rl">'+m[0]+'</span><div class="fs">'+field(b.id+'.m'+mi,'Number of records')+'<label class="f">'+m[1]+'<span class="out" id="p-'+b.id+'-'+mi+'"></span></label></div></div>'})}
+  h+='<p class="note warn" id="w-'+b.id+'" hidden></p></section>';
+});
+$('#blocks').innerHTML=h;
+function get(k){return num($('[data-key="'+k+'"]').value)}
+function refresh(){
+  $('#bad').hidden=!flagInvalid($('#blocks'));
+  BLOCKS.forEach(function(b){
+    var tot=get(b.id+'.tot'),msgs=[];
+    b.g.forEach(function(g,gi){
+      var s=0,all=true;g[1].forEach(function(l,li){var v=get(b.id+'.'+gi+'.'+li);if(isFinite(v))s+=v;else all=false});
+      if(all&&isFinite(tot)&&s!==tot)msgs.push(g[0]+' adds up to '+fmt(s)+', which differs from the total ('+fmt(tot)+').');
+    });
+    if(b.miss)MISS.forEach(function(m,mi){var n=get(b.id+'.m'+mi);$('#p-'+b.id+'-'+mi).textContent=(isFinite(n)&&isFinite(tot)&&tot>0)?fmt(n/tot*100,1)+'%':''});
+    var w=$('#w-'+b.id);w.hidden=!msgs.length;w.textContent=msgs.join(' ');
+  });
+}
+document.addEventListener('input',refresh);
+function csv(){
+  var rows=[['Dataset: summary statistics'],['Time period',$('#period').value],[],['Section','Item','Value']];
+  BLOCKS.forEach(function(b){
+    rows.push([b.t,'Total',val(get(b.id+'.tot'))]);
+    b.g.forEach(function(g,gi){g[1].forEach(function(l,li){rows.push([b.t,g[0]+': '+l,val(get(b.id+'.'+gi+'.'+li))])})});
+    if(b.miss){var tot=get(b.id+'.tot');MISS.forEach(function(m,mi){var n=get(b.id+'.m'+mi);rows.push([b.t,m[0],val(n)]);rows.push([b.t,m[1],(isFinite(n)&&isFinite(tot)&&tot>0)?Math.round(n/tot*10000)/100:''])})}
+  });
+  return rows;
+}
+wireToolbar({name:'summary-statistics',csv:csv,clear:function(){$$('input').forEach(function(e){e.value=''});refresh()}});
+refresh();
+
+</script>
+</body>
+</html>

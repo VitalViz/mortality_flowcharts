@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preparing cause of death data (CCVA) for analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f7f8; --surface: #ffffff; --lane-a: #ffffff; --lane-b: #eef3f4;
+    --ink: #15262e; --ink-soft: #52656d; --line: #cdd8dc;
+    --q: #1b57c7; --q-tint: #e6eefc; --t: #a8540a; --t-tint: #fdf0dd;
+    --e: #0c6b5f; --e-tint: #dcf2ed; --focus: #1b57c7;
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191a; --surface: #202324; --lane-a: #1c1f20; --lane-b: #232728;
+      --ink: #e8eced; --ink-soft: #a3b0b4; --line: #3a4143;
+      --q: #8db3ff; --q-tint: #22304d; --t: #f2b36b; --t-tint: #3a2c19;
+      --e: #6fd6c4; --e-tint: #17352f; --focus: #8db3ff; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191a; --surface: #202324; --lane-a: #1c1f20; --lane-b: #232728;
+    --ink: #e8eced; --ink-soft: #a3b0b4; --line: #3a4143;
+    --q: #8db3ff; --q-tint: #22304d; --t: #f2b36b; --t-tint: #3a2c19;
+    --e: #6fd6c4; --e-tint: #17352f; --focus: #8db3ff; color-scheme: dark;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 40px; }
+  header h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--ink-soft); max-width: 62ch; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 16px; }
+  .btn { font: inherit; font-weight: 500; font-size: 0.95rem; cursor: pointer; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; }
+  .btn:hover:not(:disabled) { border-color: var(--ink-soft); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.primary { background: var(--q); border-color: var(--q); color: #fff; }
+  :root[data-theme="dark"] .btn.primary { color: #0d1b36; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0d1b36; } }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn.t { border-color: var(--t); color: var(--t); background: var(--t-tint); }
+  .spacer { flex: 1; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 0.95rem; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--q); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .chart { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .lane { display: grid; grid-template-columns: 52px 1fr; border-top: 1px solid var(--line); }
+  .lane:first-child { border-top: 0; }
+  .lane:nth-child(odd) { background: var(--lane-a); }
+  .lane:nth-child(even) { background: var(--lane-b); }
+  .lane-label { border-right: 1px solid var(--line); display: flex; align-items: center; justify-content: center; padding: 14px 0; }
+  .lane-label span { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--serif); font-weight: 600; font-size: 1.05rem; white-space: nowrap; line-height: 1.25; }
+  .lane-label small { font-family: var(--sans); font-weight: 400; font-size: 0.8rem; color: var(--ink-soft); }
+  .lane-body { padding: 16px; min-width: 0; }
+  .lane-note { margin: 0; color: var(--ink-soft); font-size: 0.92rem; padding: 4px 0; }
+  .lane.is-idle .lane-label span { color: var(--ink-soft); }
+  .stack { display: flex; flex-direction: column; align-items: flex-start; }
+  .link { width: 2px; height: 16px; background: var(--line); margin-left: 28px; position: relative; }
+  .link::after { content: ""; position: absolute; left: -4px; bottom: -2px; border: 5px solid transparent; border-top-color: var(--line); border-bottom: 0; }
+  .card { width: 100%; max-width: 640px; border: 1.5px solid var(--c); border-radius: 10px; background: var(--surface); padding: 12px 14px; position: relative; }
+  .card.question { --c: var(--q); }
+  .card.technique { --c: var(--t); background: var(--t-tint); }
+  .card.endpoint { --c: var(--e); background: var(--e-tint); }
+  .card.start { --c: var(--ink-soft); }
+  .card.ghost { border-style: dashed; opacity: 0.55; background: transparent; }
+  .card.done { padding: 9px 14px; }
+  .card.current { border-width: 2.5px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent); }
+  .card:focus { outline: none; }
+  .card:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .row { display: flex; gap: 10px; align-items: baseline; }
+  .id { flex: none; font-weight: 600; font-size: 0.85rem; color: var(--c); border: 1.5px solid var(--c); border-radius: 6px; padding: 0 7px; min-width: 2.4em; text-align: center; }
+  .txt { margin: 0; font-weight: 500; }
+  .card.done .txt { font-weight: 400; font-size: 0.95rem; }
+  .tag { font-size: 0.85rem; font-weight: 600; color: var(--c); margin: 0 0 2px; }
+  .answer { margin-left: auto; flex: none; font-size: 0.85rem; font-weight: 600; background: var(--c); color: #fff; border-radius: 999px; padding: 1px 10px; }
+  :root[data-theme="dark"] .answer { color: #0d1b36; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .answer { color: #0d1b36; } }
+  button.answer { font-family: inherit; line-height: inherit; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  button.answer:hover { filter: brightness(1.12); }
+  button.answer .pen { font-weight: 400; }
+  .card.stale { opacity: 0.4; filter: grayscale(1); }
+  .btn.chosen { box-shadow: 0 0 0 3px color-mix(in srgb, var(--q) 35%, transparent); }
+  .btn-link { font: inherit; font-size: 0.95rem; background: none; border: 0; padding: 8px 6px; cursor: pointer; color: var(--ink-soft); text-decoration: underline; }
+  .btn-link:hover { color: var(--ink); }
+  .hint { margin: 6px 0 0; font-size: 0.88rem; color: var(--ink-soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .done-note { margin: 8px 0 0; font-size: 0.9rem; font-weight: 600; color: var(--e); }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0 0; font-size: 0.9rem; color: var(--ink-soft); align-items: center; }
+  .key b { color: var(--ink); font-weight: 600; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 2px solid; vertical-align: -2px; margin-right: 6px; }
+  .foot { margin-top: 14px; font-size: 0.85rem; color: var(--ink-soft); max-width: 70ch; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: 520px; width: calc(100% - 32px); background: var(--surface); color: var(--ink); }
+  dialog::backdrop { background: rgba(10, 20, 25, 0.5); }
+  dialog h2 { font-family: var(--serif); margin: 0 0 8px; font-size: 1.4rem; }
+  dialog ul { padding-left: 20px; margin: 8px 0 16px; }
+  dialog li { margin-bottom: 6px; }
+  @media (max-width: 560px) {
+    .lane { grid-template-columns: 1fr; }
+    .lane-label { border-right: 0; border-bottom: 1px solid var(--line); justify-content: flex-start; padding: 10px 16px; gap: 10px; }
+    .lane-label span { writing-mode: horizontal-tb; transform: none; }
+    .lane-body { padding: 12px; }
+    .row { flex-wrap: wrap; }
+    .answer { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card.current { animation: arrive 0.25s ease-out; }
+    @keyframes arrive { from { transform: translateY(6px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Preparing cause of death data (CCVA) for analysis</h1>
+    <p>Answer each question to follow your route through the sections. Your route builds as you go, and you can step back at any time.</p>
+  </header>
+  <div class="toolbar">
+    <button class="btn" id="back" type="button">Back</button>
+    <button class="btn" id="reset" type="button">Start over</button>
+    <label class="switch"><input type="checkbox" id="showAll"> Show all steps</label>
+    <span class="spacer"></span>
+    <button class="btn" id="help" type="button" aria-haspopup="dialog">How to use this</button>
+  </div>
+  <main class="chart" id="chart" aria-live="polite"></main>
+  <div class="key" aria-label="Key">
+    <b>Key</b>
+    <span><i class="swatch" style="border-color:var(--q)"></i>Question</span>
+    <span><i class="swatch" style="border-color:var(--t);background:var(--t-tint)"></i>Technique to apply</span>
+    <span><i class="swatch" style="border-color:var(--e);background:var(--e-tint)"></i>Endpoint</span>
+    <span><i class="swatch" style="border-color:var(--ink-soft)"></i>Start</span>
+  </div>
+  <p class="foot">“Questions 1–N” refer to the data usability statement. Vital Strategies · Data for Health · Flowchart 3a (verbal autopsy, CCVA)</p>
+</div>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How to use this flowchart</h2>
+  <ul>
+    <li>Start by confirming your data have had basic cleaning.</li>
+    <li>Answer each question with the button that matches your data. Choose <b>No / unsure</b> if you can’t confirm.</li>
+    <li>Orange boxes are techniques to apply. Select the button once you have noted them.</li>
+    <li>Green boxes are endpoints. They tell you which questions of the data usability statement to complete.</li>
+    <li>To change an answer, select it on its question (for example <b>Yes ✎</b>). The question reopens and the steps after it are greyed out. Choose a different answer to change your route from there, or <b>Cancel</b> to keep your route.</li>
+    <li><b>Back</b> undoes your last answer. <b>Start over</b> clears the whole route. <b>Show all steps</b> shows the questions you have not reached as dashed boxes.</li>
+  </ul>
+  <button class="btn primary" id="closeHelp" type="button">Got it</button>
+</dialog>
+
+<script>
+(function () {
+  var CFG = {"lanes": [{"n": 1, "t": "1. Missing data"}, {"n": 2, "t": "2. VA completeness"}, {"n": 3, "t": "3. Data quality"}, {"n": 4, "t": "4. Data triangulation"}, {"n": 5, "t": "5. Final decision"}], "nodes": [{"id": "start", "lane": 1, "type": "start", "text": "Conduct basic data cleaning", "next": "1.1"}, {"id": "1.1", "lane": 1, "type": "question", "text": "Is the proportion of VA records with missing COD, age and/or sex data ≤5%?", "options": [{"label": "Yes", "next": "2.1"}, {"label": "No", "next": "1.1a"}]}, {"id": "1.1a", "lane": 1, "type": "question", "text": "Can the missing data be readily obtained by applying data imputation techniques?", "options": [{"label": "Yes", "next": "T-impute"}, {"label": "No / unsure", "next": "T-fuva"}]}, {"id": "T-impute", "lane": 1, "type": "technique", "text": "Conduct data imputation and keep a record of changes made", "next": "2.1"}, {"id": "T-fuva", "lane": 1, "type": "technique", "text": "Follow up on VAs that have missing COD, age or sex data", "next": "1.1b"}, {"id": "1.1b", "lane": 1, "type": "question", "text": "Is the proportion of VA records with missing COD, age and/or sex data ≤5%?", "options": [{"label": "Yes", "next": "2.1"}, {"label": "No", "next": "T-remove"}]}, {"id": "T-remove", "lane": 1, "type": "technique", "text": "Remove records with missing data from the COD determination and analysis file and keep a record of changes made", "next": "2.1"}, {"id": "2.1", "lane": 2, "type": "question", "text": "Is the completeness of CCVAs conducted ≥50%?", "options": [{"label": "Yes", "next": "3.1"}, {"label": "No / unsure", "next": "T-fuinc"}]}, {"id": "T-fuinc", "lane": 2, "type": "technique", "text": "Follow up on incomplete and/or outstanding VAs", "next": "2.1a"}, {"id": "2.1a", "lane": 2, "type": "question", "text": "Is the completeness of CCVAs conducted ≥50%?", "options": [{"label": "Yes", "next": "3.1"}, {"label": "No / unsure", "next": "2.1b"}]}, {"id": "2.1b", "lane": 2, "type": "question", "text": "Is the completeness of CCVAs conducted at one or more sub-national levels ≥50%?", "options": [{"label": "Yes", "next": "T-discuss"}, {"label": "No / unsure", "next": "T-fuinc"}]}, {"id": "T-discuss", "lane": 2, "type": "technique", "text": "Discuss if the national or sub-national VA data are appropriate for analysis or if more follow-up is required", "opts": [{"label": "Data are appropriate: continue to Q3.1", "next": "3.1"}, {"label": "More follow-up is required", "next": "T-fuinc"}]}, {"id": "3.1", "lane": 3, "type": "question", "text": "Is the proportion of undetermined causes of death ≤10%?", "options": [{"label": "Yes", "next": "T-val3"}, {"label": "No / unsure", "next": "4.1"}]}, {"id": "T-val3", "lane": 3, "type": "technique", "text": "Validate VA data according to standard processes", "next": "E15"}, {"id": "E15", "lane": 3, "type": "endpoint", "num": 15, "text": "Complete questions 1–3 of the data usability statement and prepare the dataset for analysis"}, {"id": "4.1", "lane": 4, "type": "question", "text": "Are other sources of cause of death data available?", "options": [{"label": "Yes", "next": "T-plaus"}, {"label": "No / unsure", "next": "5.1"}]}, {"id": "T-plaus", "lane": 4, "type": "technique", "text": "Use mortality data from other sources to assess the plausibility of cause of death data from the VAs", "next": "T-val4"}, {"id": "T-val4", "lane": 4, "type": "technique", "text": "Validate VA data according to standard processes", "next": "E16"}, {"id": "E16", "lane": 4, "type": "endpoint", "num": 16, "text": "Complete questions 1–4 of the data usability statement and prepare the dataset for analysis"}, {"id": "5.1", "lane": 5, "type": "question", "text": "Will the data be further analyzed at this stage?", "options": [{"label": "Yes", "next": "T-val5"}, {"label": "No / unsure", "next": "E18"}]}, {"id": "T-val5", "lane": 5, "type": "technique", "text": "Validate VA data according to standard processes", "next": "E17"}, {"id": "E17", "lane": 5, "type": "endpoint", "num": 17, "text": "Complete questions 1–4 of the data usability statement and prepare the dataset for analysis"}, {"id": "E18", "lane": 5, "type": "endpoint", "num": 18, "text": "Complete questions 1–4 of the data usability statement and save a copy of it with the final dataset in a secure location"}], "first": "1.1"};
+  var LANES = CFG.lanes, NODES = CFG.nodes, FIRST = CFG.first;
+  var BY_ID = {};
+  NODES.forEach(function (n) { BY_ID[n.id] = n; });
+
+  var path = [{ id: "start", ans: null }];
+  var showAll = false;
+  var chart = document.getElementById("chart");
+  var focusCurrent = false;
+  var reopenIdx = null; // index in path of a question reopened to change its answer
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function cardHTML(n, state, answer, idx) {
+    var reopened = state === "reopen", stale = state === "stale";
+    var cur = state === "current" || reopened, done = state === "done" || stale, ghost = state === "ghost";
+    var cls = "card " + n.type + (cur ? " current" : "") + (done ? " done" : "") + (ghost ? " ghost" : "") + (stale ? " stale" : "");
+    var h = '<div class="' + cls + '"' + (cur ? ' tabindex="-1" id="current-card"' : "") + (stale ? ' aria-hidden="true"' : "") + ">";
+    if (n.type === "question") {
+      h += '<div class="row"><span class="id">Q' + esc(n.id) + '</span><p class="txt">' + esc(n.text) + "</p>";
+      if (done && answer) {
+        if (stale) h += '<span class="answer">' + esc(answer) + "</span>";
+        else h += '<button type="button" class="answer" data-reopen="' + idx + '" title="Change answer" aria-label="Change answer to Q' +
+          esc(n.id) + ' (currently ' + esc(answer) + ')">' + esc(answer) + ' <span class="pen" aria-hidden="true">✎</span></button>';
+      }
+      h += "</div>";
+      if (cur) {
+        if (n.hint) h += '<p class="hint">' + esc(n.hint) + "</p>";
+        if (reopened) h += '<p class="hint">Choose an answer. A different answer changes your route from here.</p>';
+        h += '<div class="actions">';
+        n.options.forEach(function (o, i) {
+          var chosen = reopened && o.label === answer;
+          h += '<button type="button" class="btn ' + (i === 0 ? "primary" : "") + (chosen ? " chosen" : "") + '" data-answer="' + i + '"' +
+            (chosen ? ' aria-pressed="true"' : "") + ">" + (chosen ? "✓ " : "") + esc(o.label) + "</button>";
+        });
+        if (reopened) h += '<button type="button" class="btn-link" data-cancel="1">Cancel</button>';
+        h += "</div>";
+      }
+    } else if (n.type === "technique") {
+      h += '<p class="tag">Technique to apply</p><p class="txt">' + esc(n.text) + "</p>";
+      if (done && answer && answer !== "done") h += '<p class="hint">' + esc(answer) + "</p>";
+      if (cur) {
+        h += '<div class="actions">';
+        if (n.opts) {
+          n.opts.forEach(function (o, i) { h += '<button type="button" class="btn t" data-topt="' + i + '">' + esc(o.label) + "</button>"; });
+        } else {
+          h += '<button type="button" class="btn t" data-continue="1">' + (n.action === "restart" ? "Start again at Q" + esc(FIRST) : "Continue") + "</button>";
+        }
+        h += "</div>";
+      }
+    } else if (n.type === "endpoint") {
+      h += '<p class="tag">Endpoint ' + n.num + '</p><p class="txt">' + esc(n.text) + "</p>";
+      if (cur) h += '<p class="done-note">Route complete</p>';
+    } else {
+      h += '<p class="tag">Start</p><p class="txt">' + esc(n.text) + "</p>";
+      if (cur) h += '<div class="actions"><button type="button" class="btn primary" data-continue="1">My data are clean</button></div>';
+      if (done) h += '<p class="hint">Data cleaned</p>';
+    }
+    return h + "</div>";
+  }
+
+  function render() {
+    var last = path[path.length - 1];
+    var lastNode = BY_ID[last.id];
+    var complete = lastNode.type === "endpoint";
+    var activeIdx = reopenIdx !== null ? reopenIdx : path.length - 1;
+    var currentLane = BY_ID[path[activeIdx].id].lane;
+    var html = "";
+    LANES.forEach(function (L) {
+      var visited = path.filter(function (p) { return BY_ID[p.id].lane === L.n; });
+      var status = visited.length ? (L.n === currentLane ? "active" : "visited")
+        : (L.n < currentLane || complete ? "skipped" : "pending");
+      var items = [];
+      visited.forEach(function (p) {
+        var idx = path.indexOf(p);
+        var state = idx === activeIdx ? (reopenIdx !== null ? "reopen" : "current")
+          : (reopenIdx !== null && idx > reopenIdx ? "stale" : "done");
+        items.push(cardHTML(BY_ID[p.id], state, p.ans, idx));
+      });
+      if (showAll) {
+        var seen = {};
+        visited.forEach(function (p) { seen[p.id] = 1; });
+        NODES.forEach(function (n) {
+          if (n.lane === L.n && !seen[n.id] && n.type !== "start") items.push(cardHTML(n, "ghost"));
+        });
+      }
+      var body;
+      if (items.length) body = '<div class="stack">' + items.join('<div class="link" aria-hidden="true"></div>') + "</div>";
+      else if (status === "skipped") body = '<p class="lane-note">Not needed on your route.</p>';
+      else body = '<p class="lane-note">Not reached yet.</p>';
+      html += '<section class="lane' + (status === "pending" || status === "skipped" ? " is-idle" : "") + '" aria-label="' + esc(L.t) + '">' +
+        '<div class="lane-label"><span>' + esc(L.t) + (L.sub ? "<br><small>" + esc(L.sub) + "</small>" : "") + "</span></div>" +
+        '<div class="lane-body">' + body + "</div></section>";
+    });
+    chart.innerHTML = html;
+    document.getElementById("back").disabled = path.length <= 1 && reopenIdx === null;
+    document.getElementById("reset").disabled = path.length <= 1;
+    if (focusCurrent) {
+      var c = document.getElementById("current-card");
+      if (c) {
+        c.focus({ preventScroll: true });
+        c.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+      focusCurrent = false;
+    }
+  }
+
+  function go(nextId, action) {
+    if (action === "restart") { path = [{ id: "start", ans: "done" }, { id: FIRST, ans: null }]; }
+    else { path.push({ id: nextId, ans: null }); }
+    focusCurrent = true;
+    render();
+  }
+
+  chart.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-reopen")) {
+      reopenIdx = +b.getAttribute("data-reopen");
+      focusCurrent = true;
+      render();
+      return;
+    }
+    if (b.hasAttribute("data-cancel")) { cancelReopen(); return; }
+    var last = path[path.length - 1], n = BY_ID[last.id];
+    if (b.hasAttribute("data-answer")) {
+      if (reopenIdx !== null) {
+        var step = path[reopenIdx], ro = BY_ID[step.id].options[+b.getAttribute("data-answer")];
+        if (ro.label === step.ans) { cancelReopen(); return; }
+        path = path.slice(0, reopenIdx + 1);
+        step.ans = ro.label;
+        reopenIdx = null;
+        go(ro.next);
+        return;
+      }
+      var o = n.options[+b.getAttribute("data-answer")];
+      last.ans = o.label;
+      go(o.next);
+    } else if (b.hasAttribute("data-topt")) {
+      var t = n.opts[+b.getAttribute("data-topt")];
+      last.ans = t.label;
+      go(t.next);
+    } else if (b.hasAttribute("data-continue")) {
+      last.ans = "done";
+      go(n.next, n.action);
+    }
+  });
+
+  function cancelReopen() {
+    reopenIdx = null;
+    focusCurrent = true;
+    render();
+  }
+  chart.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && reopenIdx !== null) cancelReopen();
+  });
+
+  document.getElementById("back").addEventListener("click", function () {
+    if (reopenIdx !== null) { cancelReopen(); return; }
+    if (path.length <= 1) return;
+    path.pop();
+    path[path.length - 1].ans = null;
+    focusCurrent = true;
+    render();
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    path = [{ id: "start", ans: null }];
+    reopenIdx = null;
+    focusCurrent = true;
+    render();
+    window.scrollTo({ top: 0 });
+  });
+  document.getElementById("showAll").addEventListener("change", function (e) {
+    showAll = e.target.checked;
+    render();
+  });
+  var dlg = document.getElementById("helpDialog");
+  document.getElementById("help").addEventListener("click", function () {
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  });
+  document.getElementById("closeHelp").addEventListener("click", function () {
+    if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
+  });
+  render();
+})();
+</script>
+</body>
+</html>

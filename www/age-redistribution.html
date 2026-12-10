@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Redistributing deaths by age</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f7f8;--surface:#ffffff;--ink:#15262e;--ink-soft:#52656d;--line:#cdd8dc;
+  --head:#e8eef0;--calc:#e6f0f3;--q:#1b57c7;--q-tint:#e6eefc;--e:#0c6b5f;--e-tint:#dcf2ed;
+  --warn:#8a4b00;--warn-tint:#fdf0dd;--bad:#b3261e;--focus:#1b57c7;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+    --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+    --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+  --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+  --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 40px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.6rem,4vw,2.1rem);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0 0 10px}
+.intro{margin:0;color:var(--ink-soft);max-width:68ch}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 6px}
+.btn{font:inherit;font-weight:500;font-size:.95rem;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--ink-soft)}
+.btn.primary{background:var(--q);border-color:var(--q);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#0d1b36}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#0d1b36}}
+.btn.armed{border-color:var(--bad);color:var(--bad)}
+.spacer{flex:1}
+.status{min-height:1.5em;margin:4px 0 12px;font-size:.92rem;color:var(--e);font-weight:500}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;color:var(--ink-soft);margin:0 0 14px;align-items:center}
+.sw{display:inline-block;width:26px;height:14px;border:1px solid var(--line);vertical-align:-2px;margin-right:6px;border-radius:3px}
+.sw.in{background:var(--surface)} .sw.calc{background:var(--calc)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.panel>:last-child{margin-bottom:0}
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.grids>.panel{margin:0}
+.scroll{overflow-x:auto}
+label.lbl{display:block;font-weight:500;margin:0 0 4px}
+textarea,input.txt,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{resize:vertical}
+.tbl{width:100%;border-collapse:collapse;font-size:.95rem}
+.tbl th,.tbl td{border:1px solid var(--line);padding:0;text-align:right}
+.tbl thead th{background:var(--head);padding:6px 8px;font-weight:600;text-align:center}
+.tbl tbody th,.tbl tfoot th{text-align:left;font-weight:500;padding:6px 10px;background:var(--surface);white-space:nowrap}
+.tbl tfoot th,.tbl tfoot td{font-weight:600}
+.tbl td input{width:100%;min-width:84px;border:0;background:var(--surface);color:var(--ink);text-align:right;padding:6px 8px;font:inherit;border-radius:0}
+.tbl td input:read-only{background:var(--calc)}
+.tbl td.calc{background:var(--calc);padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td input[aria-invalid="true"]{outline:2px solid var(--bad);outline-offset:-2px}
+.tbl tr.sec th{background:var(--head);text-align:left;font-weight:600;padding:6px 10px}
+.note{margin:10px 0 0;font-size:.9rem;color:var(--ink-soft)}
+.note.warn{color:var(--warn);background:var(--warn-tint);padding:6px 10px;border-radius:8px}
+.foot{margin-top:18px;font-size:.85rem;color:var(--ink-soft);max-width:72ch}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--q-tint);border-color:var(--q);color:var(--q)}
+ol.steps{margin:6px 0 0;padding-left:22px} ol.steps li{margin-bottom:4px}
+.r{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:8px 16px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.r:first-of-type{border-top:0}
+.rl{color:var(--ink-soft);font-size:.92rem}
+.fs{display:flex;flex-wrap:wrap;gap:10px}
+.f{display:flex;flex-direction:column;font-size:.85rem;color:var(--ink-soft);flex:1 1 130px;max-width:210px}
+.f input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;width:100%}
+.f input[aria-invalid="true"]{outline:2px solid var(--bad)}
+.f .out{font:inherit;color:var(--ink);background:var(--calc);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;min-height:2.3em;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.r{grid-template-columns:1fr}.grids{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Redistributing deaths by age</h1><p class="intro">Deaths with unknown age are spread across the known age groups, in proportion to each group’s share of all deaths with known age. The sample tab shows how it works. Use the second tab for your own country data.</p></header>
+<div class="toolbar">
+  <button class="btn primary" id="dl" type="button">Download CSV</button>
+  <button class="btn" id="cp" type="button">Copy CSV</button>
+  <button class="btn" id="clr" type="button">Clear entries</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<p class="legend"><span><i class="sw in"></i>Enter data</span><span><i class="sw calc"></i>Calculated</span><span>Tip: you can paste a block of cells copied from Excel.</span></p>
+<main>
+
+<div class="tabs" role="tablist" aria-label="Table">
+ <button role="tab" id="tab-s" aria-controls="p-s" aria-selected="true" type="button">How it works (sample data)</button>
+ <button role="tab" id="tab-y" aria-controls="p-y" aria-selected="false" type="button">Your data</button>
+</div>
+<section class="panel" id="p-s" role="tabpanel" aria-labelledby="tab-s">
+ <ol class="steps"><li>Percent of deaths = deaths in the age group ÷ (total deaths − deaths with unknown age).</li>
+ <li>Redistributed deaths = that percent × total deaths, including unknown age.</li>
+ <li>The redistributed total equals the original total, and the unknown-age row becomes 0.</li></ol>
+ <div class="scroll" style="margin-top:12px" id="ts"></div>
+</section>
+<section class="panel" id="p-y" role="tabpanel" aria-labelledby="tab-y" hidden>
+ <p class="note" style="margin-top:0">Enter deaths by age group and sex, including a row for unknown age. Leave a cell blank if you have no deaths to report.</p>
+ <div class="scroll" id="ty"></div>
+ <p class="note warn" id="bad" hidden>Some entries are not valid numbers. Use whole numbers of zero or more.</p>
+</section>
+
+</main>
+<p class="foot">Nothing you enter on this page is sent anywhere or saved. Download the CSV to keep your entries. Vital Strategies · Data for Health</p>
+</div>
+<script>
+
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function num(v){if(v==null)return NaN;var s=String(v).replace(/[,\s\u00a0]/g,'').replace(/%$/,'');if(s==='')return NaN;var n=Number(s);return isFinite(n)?n:NaN}
+function fmt(n,d){if(n==null||!isFinite(n))return '';return n.toLocaleString('en-US',{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function val(n){return (n==null||!isFinite(n))?'':n}
+function csvCell(v){if(v==null)v='';v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function toCsv(rows){return rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n')}
+function stamp(){var d=new Date();function p(x){return (x<10?'0':'')+x}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function download(name,text){
+  var blob=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function copyText(text,ok,fail){
+  function fallback(){
+    var t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';
+    document.body.appendChild(t);t.select();var done=false;
+    try{done=document.execCommand('copy')}catch(e){}
+    t.remove();done?ok():fail();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback)}else{fallback()}
+}
+function say(msg){var s=$('#status');if(s){s.textContent=msg;clearTimeout(say.t);say.t=setTimeout(function(){s.textContent=''},6000)}}
+function inp(r,c,label,extra){
+  return '<input type="text" inputmode="decimal" autocomplete="off" data-r="'+r+'" data-c="'+c+'" aria-label="'+label.replace(/"/g,'&quot;')+'"'+(extra||'')+'>';
+}
+function readGrid(root){var g=[];$$('input[data-r]',root).forEach(function(el){var r=+el.dataset.r,c=+el.dataset.c;(g[r]=g[r]||[])[c]=num(el.value)});return g}
+function flagInvalid(root,min){
+  var any=false;
+  $$('input[data-r],input.numin',root).forEach(function(el){
+    var v=el.value.trim();var bad=v!==''&&(isNaN(num(v))||num(v)<(min==null?0:min));
+    el.setAttribute('aria-invalid',bad?'true':'false');if(bad)any=true;
+  });
+  return any;
+}
+function enablePaste(root){
+  root.addEventListener('paste',function(e){
+    var t=e.target;if(!t||!t.matches||!t.matches('input[data-r]'))return;
+    var text=(e.clipboardData||window.clipboardData).getData('text');
+    if(!/[\t\n]/.test(text.replace(/\s+$/,'')))return;
+    e.preventDefault();
+    var rows=text.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(function(l){return l.split('\t')});
+    var r0=+t.dataset.r,c0=+t.dataset.c;
+    rows.forEach(function(cells,i){cells.forEach(function(v,j){
+      var el=root.querySelector('input[data-r="'+(r0+i)+'"][data-c="'+(c0+j)+'"]');
+      if(el&&!el.readOnly){el.value=v.trim()}
+    })});
+    root.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
+function wireToolbar(o){
+  $('#dl').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    download(o.name+'-'+stamp()+'.csv',toCsv(rows));say('CSV downloaded. If nothing happened, use Copy CSV or open this page in its own browser tab.');
+  });
+  $('#cp').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    copyText(toCsv(rows),function(){say('CSV copied. Paste it into a text file or spreadsheet.')},function(){say('Copy was blocked by the browser. Use Download CSV instead.')});
+  });
+  var clr=$('#clr'),armed=false,tm;
+  clr.addEventListener('click',function(){
+    if(!armed){armed=true;clr.textContent='Click again to clear all entries';clr.classList.add('armed');tm=setTimeout(reset,4000);return}
+    reset();o.clear();say('Entries cleared.');
+  });
+  function reset(){armed=false;clearTimeout(tm);clr.textContent='Clear entries';clr.classList.remove('armed')}
+}
+function wireTabs(){
+  var tabs=$$('[role="tab"]');
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);$('#'+x.getAttribute('aria-controls')).hidden=!on});
+  })});
+}
+
+
+var AGES=["Under 1 month", "1–11 months", "1 year", "2 years", "3 years", "4 years", "5–9 years", "10–14 years", "15–19 years", "20–24 years", "25–29 years", "30–34 years", "35–39 years", "40–44 years", "45–49 years", "50–54 years", "55–59 years", "60–64 years", "65–69 years", "70–74 years", "75–79 years", "80–84 years", "85–89 years", "90–94 years", "95–99 years", "100+ years", "Unknown age"], SAMPLE=[[175, 194], [86, 56], [43, 16], [12, 4], [11, 8], [0, 11], [27, 28], [52, 25], [139, 36], [212, 64], [214, 117], [238, 109], [330, 204], [432, 295], [889, 331], [874, 534], [1221, 679], [1475, 940], [1996, 1204], [1763, 1143], [1600, 1365], [1295, 1658], [1273, 1407], [931, 1072], [265, 401], [44, 232], [1428, 1078]];
+function build(host,editable){
+  var h='<table class="tbl"><thead><tr><th rowspan="2" scope="col">Age group</th><th colspan="2" scope="colgroup">Total deaths (original data)</th><th colspan="2" scope="colgroup">Percent of deaths (excluding unknown age)</th><th colspan="2" scope="colgroup">Redistributed deaths (imputed age)</th></tr><tr>'+
+   ['Male','Female','Male','Female','Male','Female'].map(function(x){return '<th scope="col">'+x+'</th>'}).join('')+'</tr></thead><tbody>';
+  AGES.forEach(function(a,i){
+    var unk=i===26;
+    h+='<tr><th scope="row">'+a+'</th>';
+    for(var s=0;s<2;s++){
+      var extra=editable?'':' readonly tabindex="-1" value="'+SAMPLE[i][s]+'"';
+      h+='<td>'+inp(i,s,a+', '+(s?'Female':'Male')+' deaths',extra)+'</td>';
+    }
+    for(var s2=0;s2<2;s2++)h+='<td class="calc" data-k="p'+i+'-'+s2+'">'+(unk?'–':'')+'</td>';
+    for(var s3=0;s3<2;s3++)h+='<td class="calc" data-k="d'+i+'-'+s3+'">'+(unk?'0':'')+'</td>';
+    h+='</tr>';
+  });
+  h+='</tbody><tfoot><tr><th scope="row">Total</th>'+[0,1].map(function(s){return '<td class="calc" data-k="to'+s+'"></td>'}).join('')+[0,1].map(function(s){return '<td class="calc" data-k="tp'+s+'"></td>'}).join('')+[0,1].map(function(s){return '<td class="calc" data-k="td'+s+'"></td>'}).join('')+'</tr></tfoot></table>';
+  host.innerHTML=h;
+}
+function compute(host){
+  var g=readGrid(host),any=false,res={tot:[0,0],pct:[],dist:[]},unk=[0,0];
+  for(var s=0;s<2;s++){
+    var tot=0;AGES.forEach(function(a,i){var v=(g[i]||[])[s];if(isFinite(v)){tot+=v;any=true}});
+    res.tot[s]=tot;unk[s]=isFinite((g[26]||[])[s])?g[26][s]:0;
+  }
+  var pctSum=[0,0],distSum=[0,0],hasPct=[false,false];
+  for(var i=0;i<27;i++){res.pct[i]=[];res.dist[i]=[];
+    for(var s2=0;s2<2;s2++){
+      var v=(g[i]||[])[s2],den=res.tot[s2]-unk[s2];
+      if(i===26){res.pct[i][s2]=null;res.dist[i][s2]=0;continue}
+      if(isFinite(v)&&den>0){var p=v/den;res.pct[i][s2]=p;res.dist[i][s2]=p*res.tot[s2];pctSum[s2]+=p;distSum[s2]+=p*res.tot[s2];hasPct[s2]=true}
+      else{res.pct[i][s2]=NaN;res.dist[i][s2]=NaN}
+    }
+  }
+  res.any=any;res.pctSum=pctSum;res.distSum=distSum;res.hasPct=hasPct;return res;
+}
+function paint(host,res){
+  function set(k,t){var el=host.querySelector('[data-k="'+k+'"]');if(el)el.textContent=t}
+  for(var i=0;i<26;i++)for(var s=0;s<2;s++){
+    var p=res.pct[i][s],d=res.dist[i][s];
+    set('p'+i+'-'+s,isFinite(p)?(p*100).toFixed(2)+'%':'');
+    set('d'+i+'-'+s,isFinite(d)?fmt(d,1):'');
+  }
+  for(var t=0;t<2;t++){
+    set('to'+t,res.any?fmt(res.tot[t]):'');
+    set('tp'+t,res.hasPct[t]?(res.pctSum[t]*100).toFixed(2)+'%':'');
+    set('td'+t,res.hasPct[t]?fmt(res.distSum[t],1):'');
+  }
+}
+var TS=$('#ts'),TY=$('#ty');build(TS,false);build(TY,true);paint(TS,compute(TS));wireTabs();enablePaste(TY);
+function refresh(){$('#bad').hidden=!flagInvalid(TY);paint(TY,compute(TY))}
+TY.addEventListener('input',refresh);
+function csv(){
+  var g=readGrid(TY),r=compute(TY);
+  if(!r.any){say('Enter data in the Your data tab first.');return null}
+  var rows=[['Redistributing deaths by age'],[],['Age group','Original deaths (male)','Original deaths (female)','Percent of deaths excl. unknown age (male)','Percent of deaths excl. unknown age (female)','Redistributed deaths (male)','Redistributed deaths (female)']];
+  AGES.forEach(function(a,i){rows.push([a,val((g[i]||[])[0]),val((g[i]||[])[1]),
+    i===26?'':(isFinite(r.pct[i][0])?Math.round(r.pct[i][0]*1e6)/1e4:''),i===26?'':(isFinite(r.pct[i][1])?Math.round(r.pct[i][1]*1e6)/1e4:''),
+    isFinite(r.dist[i][0])?Math.round(r.dist[i][0]*100)/100:'',isFinite(r.dist[i][1])?Math.round(r.dist[i][1]*100)/100:''])});
+  rows.push(['Total',r.tot[0],r.tot[1],r.hasPct[0]?Math.round(r.pctSum[0]*1e6)/1e4:'',r.hasPct[1]?Math.round(r.pctSum[1]*1e6)/1e4:'',r.hasPct[0]?Math.round(r.distSum[0]*100)/100:'',r.hasPct[1]?Math.round(r.distSum[1]*100)/100:'']);
+  rows.push([]);rows.push(['Percent columns are shown as percentages (for example 12.34 = 12.34%).']);
+  return rows;
+}
+wireToolbar({name:'age-redistribution',csv:csv,clear:function(){$$('input',TY).forEach(function(e){e.value=''});refresh()}});
+
+</script>
+</body>
+</html>

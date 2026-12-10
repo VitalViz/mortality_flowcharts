@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculating completeness: Adair-Lopez method</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f7f8;--surface:#ffffff;--ink:#15262e;--ink-soft:#52656d;--line:#cdd8dc;
+  --head:#e8eef0;--calc:#e6f0f3;--q:#1b57c7;--q-tint:#e6eefc;--e:#0c6b5f;--e-tint:#dcf2ed;
+  --warn:#8a4b00;--warn-tint:#fdf0dd;--bad:#b3261e;--focus:#1b57c7;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+    --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+    --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17191a;--surface:#202324;--ink:#e8eced;--ink-soft:#a3b0b4;--line:#3a4143;
+  --head:#2a2f31;--calc:#273135;--q:#8db3ff;--q-tint:#22304d;--e:#6fd6c4;--e-tint:#17352f;
+  --warn:#f2b36b;--warn-tint:#3a2c19;--bad:#ff8a80;--focus:#8db3ff;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 40px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.6rem,4vw,2.1rem);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0 0 10px}
+.intro{margin:0;color:var(--ink-soft);max-width:68ch}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 6px}
+.btn{font:inherit;font-weight:500;font-size:.95rem;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--ink-soft)}
+.btn.primary{background:var(--q);border-color:var(--q);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#0d1b36}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#0d1b36}}
+.btn.armed{border-color:var(--bad);color:var(--bad)}
+.spacer{flex:1}
+.status{min-height:1.5em;margin:4px 0 12px;font-size:.92rem;color:var(--e);font-weight:500}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;color:var(--ink-soft);margin:0 0 14px;align-items:center}
+.sw{display:inline-block;width:26px;height:14px;border:1px solid var(--line);vertical-align:-2px;margin-right:6px;border-radius:3px}
+.sw.in{background:var(--surface)} .sw.calc{background:var(--calc)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.panel>:last-child{margin-bottom:0}
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.grids>.panel{margin:0}
+.scroll{overflow-x:auto}
+label.lbl{display:block;font-weight:500;margin:0 0 4px}
+textarea,input.txt,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{resize:vertical}
+.tbl{width:100%;border-collapse:collapse;font-size:.95rem}
+.tbl th,.tbl td{border:1px solid var(--line);padding:0;text-align:right}
+.tbl thead th{background:var(--head);padding:6px 8px;font-weight:600;text-align:center}
+.tbl tbody th,.tbl tfoot th{text-align:left;font-weight:500;padding:6px 10px;background:var(--surface);white-space:nowrap}
+.tbl tfoot th,.tbl tfoot td{font-weight:600}
+.tbl td input{width:100%;min-width:84px;border:0;background:var(--surface);color:var(--ink);text-align:right;padding:6px 8px;font:inherit;border-radius:0}
+.tbl td input:read-only{background:var(--calc)}
+.tbl td.calc{background:var(--calc);padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td input[aria-invalid="true"]{outline:2px solid var(--bad);outline-offset:-2px}
+.tbl tr.sec th{background:var(--head);text-align:left;font-weight:600;padding:6px 10px}
+.note{margin:10px 0 0;font-size:.9rem;color:var(--ink-soft)}
+.note.warn{color:var(--warn);background:var(--warn-tint);padding:6px 10px;border-radius:8px}
+.foot{margin-top:18px;font-size:.85rem;color:var(--ink-soft);max-width:72ch}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--q-tint);border-color:var(--q);color:var(--q)}
+ol.steps{margin:6px 0 0;padding-left:22px} ol.steps li{margin-bottom:4px}
+.r{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:8px 16px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.r:first-of-type{border-top:0}
+.rl{color:var(--ink-soft);font-size:.92rem}
+.fs{display:flex;flex-wrap:wrap;gap:10px}
+.f{display:flex;flex-direction:column;font-size:.85rem;color:var(--ink-soft);flex:1 1 130px;max-width:210px}
+.f input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;width:100%}
+.f input[aria-invalid="true"]{outline:2px solid var(--bad)}
+.f .out{font:inherit;color:var(--ink);background:var(--calc);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right;min-height:2.3em;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.r{grid-template-columns:1fr}.grids{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Calculating completeness: Adair-Lopez method</h1><p class="intro">Estimate death registration completeness for both sexes, males and females. Pick the country and year, then enter your data. Model 1 also needs the registered under-five mortality rate. Model 2 does not.</p></header>
+<div class="toolbar">
+  <button class="btn primary" id="dl" type="button">Download CSV</button>
+  <button class="btn" id="cp" type="button">Copy CSV</button>
+  <button class="btn" id="clr" type="button">Clear entries</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<p class="legend"><span><i class="sw in"></i>Enter data</span><span><i class="sw calc"></i>Calculated</span><span>Tip: you can paste a block of cells copied from Excel.</span></p>
+<main>
+
+<section class="panel">
+ <div style="display:grid;grid-template-columns:minmax(200px,1fr) 140px;gap:12px;align-items:start">
+  <div><label class="lbl" for="country">Country</label><select id="country"></select>
+  <p class="note" id="cnote" style="margin-top:6px">Choosing a country fills in its random effects below. A value of 0 applies the model without a country adjustment.</p></div>
+  <div><label class="lbl" for="year">Year</label><input class="txt numin" id="year" inputmode="numeric" placeholder="e.g. 2022"></div>
+ </div>
+</section>
+<section class="panel"><h2>Data inputs</h2>
+ <div class="scroll" id="g"></div>
+ <p class="note warn" id="bad" hidden>Some entries are not valid. Use numbers above zero where a rate or population is needed.</p>
+</section>
+<section class="panel"><h2>Predicted completeness</h2>
+ <div class="scroll" id="res"></div>
+ <p class="note" id="need"></p>
+</section>
+<details class="panel" id="re"><summary style="cursor:pointer;font-weight:600">Random effects by country</summary>
+ <div class="toolbar"><input class="txt" id="q" placeholder="Search by country or code" style="max-width:280px" aria-label="Search countries"><button class="btn" id="dlre" type="button">Download table (CSV)</button></div>
+ <div class="scroll" style="max-height:420px;overflow-y:auto" id="retbl"></div>
+</details>
+
+</main>
+<p class="foot">Nothing you enter on this page is sent anywhere or saved. Download the CSV to keep your entries. Vital Strategies · Data for Health</p>
+</div>
+<script>
+
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function num(v){if(v==null)return NaN;var s=String(v).replace(/[,\s\u00a0]/g,'').replace(/%$/,'');if(s==='')return NaN;var n=Number(s);return isFinite(n)?n:NaN}
+function fmt(n,d){if(n==null||!isFinite(n))return '';return n.toLocaleString('en-US',{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function val(n){return (n==null||!isFinite(n))?'':n}
+function csvCell(v){if(v==null)v='';v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function toCsv(rows){return rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n')}
+function stamp(){var d=new Date();function p(x){return (x<10?'0':'')+x}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function download(name,text){
+  var blob=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function copyText(text,ok,fail){
+  function fallback(){
+    var t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';
+    document.body.appendChild(t);t.select();var done=false;
+    try{done=document.execCommand('copy')}catch(e){}
+    t.remove();done?ok():fail();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback)}else{fallback()}
+}
+function say(msg){var s=$('#status');if(s){s.textContent=msg;clearTimeout(say.t);say.t=setTimeout(function(){s.textContent=''},6000)}}
+function inp(r,c,label,extra){
+  return '<input type="text" inputmode="decimal" autocomplete="off" data-r="'+r+'" data-c="'+c+'" aria-label="'+label.replace(/"/g,'&quot;')+'"'+(extra||'')+'>';
+}
+function readGrid(root){var g=[];$$('input[data-r]',root).forEach(function(el){var r=+el.dataset.r,c=+el.dataset.c;(g[r]=g[r]||[])[c]=num(el.value)});return g}
+function flagInvalid(root,min){
+  var any=false;
+  $$('input[data-r],input.numin',root).forEach(function(el){
+    var v=el.value.trim();var bad=v!==''&&(isNaN(num(v))||num(v)<(min==null?0:min));
+    el.setAttribute('aria-invalid',bad?'true':'false');if(bad)any=true;
+  });
+  return any;
+}
+function enablePaste(root){
+  root.addEventListener('paste',function(e){
+    var t=e.target;if(!t||!t.matches||!t.matches('input[data-r]'))return;
+    var text=(e.clipboardData||window.clipboardData).getData('text');
+    if(!/[\t\n]/.test(text.replace(/\s+$/,'')))return;
+    e.preventDefault();
+    var rows=text.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(function(l){return l.split('\t')});
+    var r0=+t.dataset.r,c0=+t.dataset.c;
+    rows.forEach(function(cells,i){cells.forEach(function(v,j){
+      var el=root.querySelector('input[data-r="'+(r0+i)+'"][data-c="'+(c0+j)+'"]');
+      if(el&&!el.readOnly){el.value=v.trim()}
+    })});
+    root.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
+function wireToolbar(o){
+  $('#dl').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    download(o.name+'-'+stamp()+'.csv',toCsv(rows));say('CSV downloaded. If nothing happened, use Copy CSV or open this page in its own browser tab.');
+  });
+  $('#cp').addEventListener('click',function(){
+    var rows=o.csv();if(!rows){return}
+    copyText(toCsv(rows),function(){say('CSV copied. Paste it into a text file or spreadsheet.')},function(){say('Copy was blocked by the browser. Use Download CSV instead.')});
+  });
+  var clr=$('#clr'),armed=false,tm;
+  clr.addEventListener('click',function(){
+    if(!armed){armed=true;clr.textContent='Click again to clear all entries';clr.classList.add('armed');tm=setTimeout(reset,4000);return}
+    reset();o.clear();say('Entries cleared.');
+  });
+  function reset(){armed=false;clearTimeout(tm);clr.textContent='Clear entries';clr.classList.remove('armed')}
+}
+function wireTabs(){
+  var tabs=$$('[role="tab"]');
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);$('#'+x.getAttribute('aria-controls')).hidden=!on});
+  })});
+}
+
+
+var COEF={"both": [[-0.0177472, -0.023844], [0.6375312, 0.8419354], [-13.89144, -19.61183], [-1.113586, -1.513509], [2.206285, "N/A"], [-0.0173701, -0.0250559], [29.36774, 44.37552]], "male": [[-0.0174344, -0.0226842], [0.5957003, 0.7620146], [-12.95283, -17.35425], [-1.126575, -1.479847], [2.003016, "N/A"], [-0.0188486, -0.0265249], [32.34423, 47.37778]], "female": [[-0.0197795, -0.0254648], [0.6958624, 0.8840517], [-17.415446, -22.10985], [-1.172033, -1.526232], [1.938753, "N/A"], [-0.0143753, -0.0216573], [23.5542, 37.78868]]};
+function predict(sex,model,inp){
+  var c=COEF[['both','male','female'][sex]],k=model;
+  var x=c[0][k]*inp.cdr*inp.cdr+c[1][k]*inp.cdr+c[2][k]*inp.p65+c[3][k]*inp.lnU5+(k===0?c[4][0]*inp.compl:0)+c[5][k]*inp.year+c[6][k]+inp.re;
+  return {x:x,p:1/(1+Math.exp(-x))};
+}
+
+var RE=[["Afghanistan", "AFG", 0, 0, 0, 0, 0, 0], ["Albania", "ALB", 0.1999751, 0.0946602, 0.1570176, 0.041748, 0.358518, 0.2837601], ["Algeria", "DZA", 0.171736, 0.5955266, 0.4779918, 0.9399959, 0.0473367, 0.4291176], ["American Samoa", "ASM", 0, 0, 0, 0, 0, 0], ["Andorra", "AND", 0, 0, 0, 0, 0, 0], ["Angola", "AGO", 0, 0, 0, 0, 0, 0], ["Antigua and Barbuda", "ATG", 0, 0, 0, 0, 0, 0], ["Argentina", "ARG", 1.083753, 1.48196, 0.8900147, 1.218662, 0.7191816, 1.077723], ["Armenia", "ARM", 0.333767, -0.0889782, 0.2039796, -0.2047611, 0.6396118, 0.2739314], ["Australia", "AUS", 0.4169782, 0.5497781, 0.7732975, 0.8941829, 0.4296582, 0.5237278], ["Austria", "AUT", 0.100429, 0.1444016, 0.485817, 0.5206271, 0.1247066, 0.1293135], ["Azerbaijan", "AZE", 0.1192682, -0.289414, 0.0168377, -0.3572383, 0.2744967, -0.0573582], ["Bahrain", "BHR", -1.372915, -1.014721, -1.281548, -0.887617, -1.416761, -1.107911], ["Bangladesh", "BGD", 0, 0, 0, 0, 0, 0], ["Barbados", "BRB", 0.1617928, 0.4301595, -0.392161, -0.1385987, -0.1692768, 0.0175525], ["Belarus", "BLR", 0.1577903, -0.270462, -0.0278777, -0.4490085, 0.5854009, 0.2418955], ["Belgium", "BEL", -0.0184435, 0.0109329, 0.3462285, 0.3712987, -0.0372927, -0.0394492], ["Belize", "BLZ", -0.3731574, -0.2406367, -0.4551313, -0.2999023, -0.2274952, -0.0567005], ["Benin", "BEN", 0, 0, 0, 0, 0, 0], ["Bermuda", "BMU", 0, 0, 0, 0, 0, 0], ["Bhutan", "BTN", 0, 0, 0, 0, 0, 0], ["Bolivia", "BOL", 0.1082674, 0.1259131, 0.1494808, 0.1650852, 0.0418606, 0.0333163], ["Bosnia and Herzegovina", "BIH", -0.8147532, -0.7419799, -0.7416525, -0.646148, -0.7243014, -0.6481812], ["Botswana", "BWA", 0, 0, 0, 0, 0, 0], ["Brazil", "BRA", 0.2966135, 0.2211454, 0.2719051, 0.1852261, 0.4513494, 0.4267566], ["Brunei", "BRN", -0.0613519, 0.0695568, -0.2692751, -0.1645749, 0, 0], ["Bulgaria", "BGR", 0.0901008, 0.2281352, 0.3708701, 0.539383, 0.3175282, 0.4248767], ["Burkina Faso", "BFA", 0, 0, 0, 0, 0, 0], ["Burundi", "BDI", 0, 0, 0, 0, 0, 0], ["Cambodia", "KHM", 0, 0, 0, 0, 0, 0], ["Cameroon", "CMR", 0, 0, 0, 0, 0, 0], ["Canada", "CAN", 1.146516, 1.327846, 1.341741, 1.489918, 0.9254951, 1.06592], ["Cape Verde", "CPV", 0.0742668, 0.3919117, -0.5196232, -0.2340868, 0.6301869, 1.038511], ["Central African Republic", "CAF", 0, 0, 0, 0, 0, 0], ["Chad", "TCD", 0, 0, 0, 0, 0, 0], ["Chile", "CHL", 0.8418619, 1.210633, 1.039258, 1.368834, 0.6819832, 1.012947], ["China", "CHN", 0, 0, 0, 0, 0, 0], ["Colombia", "COL", -0.0738576, -0.0512892, -0.0748603, -0.0747433, -0.0050149, 0.0624713], ["Comoros", "COM", 0, 0, 0, 0, 0, 0], ["Congo", "COG", -0.2040432, -0.1038, 0, 0, 0, 0], ["Costa Rica", "CRI", 0.6970433, 1.027941, 0.7499931, 1.055964, 0.6881262, 0.9677736], ["Cote d'Ivoire", "CIV", 0, 0, 0, 0, 0, 0], ["Croatia", "HRV", -1.526075, -1.577629, -1.52033, -1.582673, -1.103146, -1.110505], ["Cuba", "CUB", 0.2809654, 0.5251181, 0.3195116, 0.5579856, 0.2212153, 0.415989], ["Cyprus", "CYP", -0.7285602, -0.7848342, -0.5877594, -0.5889045, -1.104651, -1.202984], ["Czech Republic", "CZE", -0.2041304, -0.3351138, -0.0605741, -0.1803371, -0.2166407, -0.3460849], ["Democratic Republic of the Congo", "COD", 0, 0, 0, 0, 0, 0], ["Denmark", "DNK", -0.0241691, -0.08316, 0.3451365, 0.3320081, -0.2802348, -0.3754237], ["Djibouti", "DJI", 0, 0, 0, 0, 0, 0], ["Dominica", "DMA", 0, 0, 0, 0, 0, 0], ["Dominican Republic", "DOM", 0.1870221, -0.1236861, 0.1893718, -0.0845833, 0.1206076, -0.1677013], ["Ecuador", "ECU", 0, 0, 0, 0, 0, 0], ["Egypt", "EGY", 0.0906845, 0.1770827, 0.1982379, 0.2988963, 0.1291005, 0.2239053], ["El Salvador", "SLV", -0.0943351, -0.3847511, -0.1473954, -0.4359786, 0.0275928, -0.1709814], ["Equatorial Guinea", "GNQ", 0, 0, 0, 0, 0, 0], ["Eritrea", "ERI", 0, 0, 0, 0, 0, 0], ["Estonia", "EST", -0.1455864, -0.1793319, -0.0270806, -0.0985101, 0.1281721, 0.1440492], ["Ethiopia", "ETH", 0, 0, 0, 0, 0, 0], ["Federated States of Micronesia", "FSM", 0, 0, 0, 0, 0, 0], ["Fiji", "FJI", -1.024887, -1.117682, -1.046047, -1.090123, -0.8543362, -0.9037736], ["Finland", "FIN", -0.4414994, -0.5880231, -0.4912627, -0.6616583, -0.5019199, -0.6142012], ["France", "FRA", 0.8033353, 0.9544855, 0.238494, 0.3116641, 0.6269332, 0.7364923], ["Gabon", "GAB", 0, 0, 0, 0, 0, 0], ["Georgia", "GEO", -0.0368757, -0.506288, -0.4012547, -0.8756178, 0.4297494, 0.0331561], ["Germany", "DEU", 0.3033436, 0.3448173, 0.3428554, 0.3583668, 0.3284485, 0.3320086], ["Ghana", "GHA", 0, 0, 0, 0, 0, 0], ["Greece", "GRC", 0.3058561, 0.4593139, -0.0562291, 0.0387261, 0.4460465, 0.5706012], ["Greenland", "GRL", 0, 0, 0, 0, 0, 0], ["Grenada", "GRD", 0, 0, 0, 0, 0, 0], ["Guam", "GUM", 0, 0, 0, 0, 0, 0], ["Guatemala", "GTM", 0.063311, 0.3628142, 0.4118496, 0.7172593, 0.0688893, 0.3657288], ["Guinea", "GIN", 0, 0, 0, 0, 0, 0], ["Guinea-Bissau", "GNB", 0, 0, 0, 0, 0, 0], ["Guyana", "GUY", -0.5396443, -0.9639881, -0.5923578, -0.9451048, -0.4746017, -0.8232433], ["Haiti", "HTI", 0, 0, 0, 0, 0, 0], ["Honduras", "HND", -0.6663945, -1.054307, -0.4894639, -0.8079759, -0.9435283, -1.308267], ["Hungary", "HUN", -0.3752631, -0.3660929, -0.2866322, -0.2634646, -0.181885, -0.153752], ["Iceland", "ISL", -0.2385018, -0.3334004, -0.863282, -0.9390464, -0.7509926, -0.8881655], ["India", "IND", 0, 0, 0, 0, 0, 0], ["Indonesia", "IDN", 0, 0, 0, 0, 0, 0], ["Iran", "IRN", 0.2174351, -0.1809865, 0.1363581, -0.2087921, 0.1809862, -0.1730397], ["Iraq", "IRQ", -0.1976488, -0.6267192, -0.1450484, -0.520995, -0.3537533, -0.773236], ["Ireland", "IRL", 0.3343512, 0.3181012, -0.0334592, -0.0341628, -0.0803053, -0.132065], ["Israel", "ISR", -0.0098322, 0.141266, -0.3761777, -0.2262867, 0.1372708, 0.2435228], ["Italy", "ITA", -0.0517503, 0.0815383, 0.2755685, 0.3590904, 0.1950406, 0.3112693], ["Jamaica", "JAM", -0.00837, -0.5700251, 0.2079641, -0.259462, -0.255147, -0.8097519], ["Japan", "JPN", 0.1074466, 0.2633366, 0.3076988, 0.3716498, 0.3899322, 0.5597589], ["Jordan", "JOR", -0.2576841, -0.5152938, -0.3136156, -0.5463151, -0.519096, -0.7186871], ["Kazakhstan", "KAZ", -0.3472985, -0.5488399, -0.5495647, -0.7553454, -0.1138524, -0.2325619], ["Kenya", "KEN", 0, 0, 0, 0, 0, 0], ["Kiribati", "KIR", 0, 0, 0, 0, 0, 0], ["Kuwait", "KWT", 1.066429, 1.587735, 1.167331, 1.674221, 0.6683851, 1.10499], ["Kyrgyzstan", "KGZ", -0.2087054, -0.2379578, -0.2310568, -0.2468873, -0.0116606, -0.0029119], ["Laos", "LAO", 0, 0, 0, 0, 0, 0], ["Latvia", "LVA", 0.463954, 0.4873734, 0.1166298, 0.0868907, 0.4023666, 0.4252599], ["Lebanon", "LBN", 0, 0, 0, 0, 0, 0], ["Lesotho", "LSO", 0, 0, 0, 0, 0, 0], ["Liberia", "LBR", 0, 0, 0, 0, 0, 0], ["Libya", "LBY", -0.232555, 0.0851489, 0.1100369, 0.4543819, -0.5064464, -0.2186344], ["Lithuania", "LTU", 0.1308859, 0.1491725, 0.405383, 0.3966472, -0.112187, -0.0566543], ["Luxembourg", "LUX", 0.0259463, -0.0692901, -0.518719, -0.6338747, -0.4861837, -0.6127194], ["Macedonia", "MKD", -1.031903, -0.9133694, -1.037124, -0.8892483, -0.8221589, -0.7070796], ["Madagascar", "MDG", 0, 0, 0, 0, 0, 0], ["Malawi", "MWI", 0, 0, 0, 0, 0, 0], ["Malaysia", "MYS", 0.1248959, 0.3574873, 0.014705, 0.2539778, 0.3321434, 0.5556525], ["Maldives", "MDV", 0.136266, 0.382399, 0, 0, -0.2575372, -0.1490144], ["Mali", "MLI", 0, 0, 0, 0, 0, 0], ["Malta", "MLT", -0.3192454, -0.2381042, -0.5082189, -0.4010376, -0.4094555, -0.4023772], ["Marshall Islands", "MHL", 0, 0, 0, 0, 0, 0], ["Mauritania", "MRT", 0, 0, 0, 0, 0, 0], ["Mauritius", "MUS", 0.6596327, 0.9305288, 0.2051785, 0.4426906, 0.5314441, 0.7893523], ["Mexico", "MEX", 0, 0, 0, 0, 0, 0], ["Moldova", "MDA", -1.019571, -1.427177, -0.952476, -1.287689, -0.9158867, -1.26894], ["Mongolia", "MNG", -0.7242309, -0.6796306, -0.6401742, -0.5564327, -0.6789809, -0.6013721], ["Montenegro", "MNE", -0.5714931, -0.4670657, 0.0837023, 0.2578464, -0.8181598, -0.7464796], ["Morocco", "MAR", 0.1395046, -0.0864269, 0.4636669, 0.1963071, -0.073191, -0.2037425], ["Mozambique", "MOZ", 0, 0, 0, 0, 0, 0], ["Myanmar", "MMR", -0.1599348, -0.3803977, -0.079831, -0.3049003, -0.1452317, -0.379982], ["Namibia", "NAM", 0, 0, 0, 0, 0, 0], ["Nepal", "NPL", 0, 0, 0, 0, 0, 0], ["Netherlands", "NLD", 0.4879352, 0.5337006, 0.6340756, 0.6861213, 0.3749606, 0.3808363], ["New Zealand", "NZL", 0.3783814, 0.5047724, 0.2355126, 0.3478436, 0.1828339, 0.2580544], ["Nicaragua", "NIC", 0.2463717, 0.3024914, 0.3307143, 0.382337, 0.1586, 0.2098383], ["Niger", "NER", 0, 0, 0, 0, 0, 0], ["Nigeria", "NGA", 0, 0, 0, 0, 0, 0], ["North Korea", "PRK", 0, 0, 0, 0, 0, 0], ["Northern Mariana Islands", "MNP", 0, 0, 0, 0, 0, 0], ["Norway", "NOR", 0.2624192, 0.2446202, 0.5204548, 0.5137522, 0.1515575, 0.0968074], ["Oman", "OMN", -0.9823471, -0.7509003, -0.6978438, -0.3998748, -1.252333, -1.021908], ["Pakistan", "PAK", 0, 0, 0, 0, 0, 0], ["Palestine", "PSE", -0.0127428, -0.4482066, -0.0270487, -0.3928174, -0.1555666, -0.5623838], ["Panama", "PAN", 0.5594454, 0.9596854, 0.485779, 0.8399344, 0.6238869, 0.9851246], ["Papua New Guinea", "PNG", -0.1687117, -0.5041876, -0.2093303, -0.5313221, -0.2987103, -0.6527485], ["Paraguay", "PRY", 0.0246215, -0.0765347, 0.1079737, 0.0513409, -0.0897533, -0.214284], ["Peru", "PER", 0.3054842, 0.146702, 0.3440259, 0.2186129, 0.2411154, 0.073379], ["Philippines", "PHL", -0.0766906, -0.31741, -0.0975222, -0.3082947, -0.0087688, -0.1848882], ["Poland", "POL", 0.5143169, 0.5922648, 0.7963695, 0.8579432, 0.3883408, 0.4824246], ["Portugal", "PRT", -0.1149311, -0.0033402, 0.0181469, 0.0909719, 0.0553404, 0.1550133], ["Puerto Rico", "PRI", 0.7521952, 1.032936, -0.0370278, 0.1082841, 0.7616326, 1.050846], ["Qatar", "QAT", -0.6169572, -0.5080559, -0.6030254, -0.4264343, -0.3298755, -0.2355109], ["Romania", "ROU", 0.6078577, 0.8646747, 0.5580981, 0.8010553, 0.5297911, 0.7424206], ["Russia", "RUS", 0.5331715, 0.5710743, 0.8657567, 0.8760105, 0.5727577, 0.6572376], ["Rwanda", "RWA", 0, 0, 0, 0, 0, 0], ["Saint Lucia", "LCA", 0, 0, 0, 0, 0, 0], ["Saint Vincent and the Grenadines", "VCT", 0, 0, 0, 0, 0, 0], ["Samoa", "WSM", 0, 0, 0, 0, 0, 0], ["Sao Tome and Principe", "STP", 0, 0, 0, 0, 0, 0], ["Saudi Arabia", "SAU", -0.7436726, -1.169038, -0.4669186, -0.8046189, -1.315137, -1.712264], ["Senegal", "SEN", 0, 0, 0, 0, 0, 0], ["Serbia", "SRB", -1.011277, -0.9261263, -1.010351, -0.8889021, -1.182778, -1.123787], ["Seychelles", "SYC", 0, 0, 0, 0, 0, 0], ["Sierra Leone", "SLE", 0, 0, 0, 0, 0, 0], ["Singapore", "SGP", 0.5823889, 0.6482903, 0.1645975, 0.2130644, 0.0617274, 0.1061056], ["Slovakia", "SVK", 0.4165832, 0.4400367, 0.1804535, 0.2042024, 0.5132608, 0.5528508], ["Slovenia", "SVN", -1.161702, -1.312834, -0.8265278, -0.9779139, -1.08066, -1.194252], ["Solomon Islands", "SLB", 0, 0, 0, 0, 0, 0], ["Somalia", "SOM", 0, 0, 0, 0, 0, 0], ["South Africa", "ZAF", 0, 0, 0, 0, 0, 0], ["South Korea", "KOR", 0, 0, 0, 0, 0, 0], ["South Sudan", "SSD", 0, 0, 0, 0, 0, 0], ["Spain", "ESP", 0.24403, 0.378499, 0.5045549, 0.5857913, 0.3409169, 0.4634759], ["Sri Lanka", "LKA", 0.1460582, 0.4865093, -0.182984, 0.1091643, 0.9981712, 1.371522], ["Sudan", "SDN", 0, 0, 0, 0, 0, 0], ["Suriname", "SUR", 0.016997, -0.3601908, 0.0702319, -0.2715155, 0.0445753, -0.2735], ["Swaziland", "SWZ", 0, 0, 0, 0, 0, 0], ["Sweden", "SWE", -0.2069993, -0.2711559, 0.1486776, 0.0994387, -0.1613403, -0.2606597], ["Switzerland", "CHE", 0.5158852, 0.6031329, 0.3162293, 0.3726559, 0.341561, 0.3837024], ["Syria", "SYR", -0.1139718, -0.2948742, -0.1549024, -0.3076811, -0.0759215, -0.2405601], ["Taiwan", "TWN", 0.8154587, 0.9646751, 0.5789843, 0.6924932, 0.6906486, 0.8553833], ["Tajikistan", "TJK", -0.0328222, -0.2668515, 0.0445005, -0.1327621, -0.1153843, -0.3325296], ["Tanzania", "TZA", 0, 0, 0, 0, 0, 0], ["Thailand", "THA", -0.3806548, -0.9281107, -0.4705581, -0.9784241, -0.2841395, -0.7360839], ["The Bahamas", "BHS", -1.254045, -1.074742, -1.196961, -1.020323, -1.268917, -1.056545], ["The Gambia", "GMB", 0, 0, 0, 0, 0, 0], ["Timor-Leste", "TLS", 0, 0, 0, 0, 0, 0], ["Togo", "TGO", 0, 0, 0, 0, 0, 0], ["Tonga", "TON", 0, 0, 0, 0, 0, 0], ["Trinidad and Tobago", "TTO", 0.2029361, -0.2343144, 0.1250647, -0.2529477, 0.749263, 0.3682246], ["Tunisia", "TUN", 0, 0, 0, 0, 0, 0], ["Turkey", "TUR", 0.5234057, 0.2221207, 0.3539908, 0.0312587, 0.7249551, 0.4702105], ["Turkmenistan", "TKM", -0.1751305, 0.0056646, -0.1482947, 0.0426769, -0.0679256, 0.1155842], ["Uganda", "UGA", 0, 0, 0, 0, 0, 0], ["Ukraine", "UKR", 0.2073298, -0.1058341, 0.1735942, -0.1542877, 0.6510939, 0.3977876], ["United Arab Emirates", "ARE", -1.540049, -1.274903, -1.506702, -1.160492, -1.418845, -1.147573], ["United Kingdom", "GBR", 0.2271051, 0.2698478, 0.2939238, 0.3436623, 0.1331846, 0.1229392], ["United States", "USA", 0.899378, 1.028555, 1.150653, 1.24479, 1.07096, 1.179839], ["Uruguay", "URY", 0.4177875, 0.7360501, 0.3278581, 0.5862882, 0.6587639, 0.9697985], ["Uzbekistan", "UZB", -0.1960824, -0.186695, -0.2437673, -0.2254703, -0.3990692, -0.4025973], ["Vanuatu", "VUT", 0, 0, 0, 0, 0, 0], ["Venezuela", "VEN", 1.564486, 2.100635, 1.452696, 1.916939, 1.756772, 2.245268], ["Vietnam", "VNM", 0, 0, 0, 0, 0, 0], ["Virgin Islands, U.S.", "VIR", 0, 0, 0, 0, 0, 0], ["Yemen", "YEM", 0, 0, 0, 0, 0, 0], ["Zambia", "ZMB", 0, 0, 0, 0, 0, 0], ["Zimbabwe", "ZWE", 0, 0, 0, 0, 0, 0]], SEXES=['Both sexes','Males','Females'];
+var RE_COL=[[2,3],[4,5],[6,7]]; // per sex: [model1, model2] column index in RE
+$('#country').innerHTML='<option value="">Not listed (random effects = 0)</option>'+RE.map(function(r,i){return '<option value="'+i+'">'+r[0]+' ('+r[1]+')</option>'}).join('');
+var ROWS=[
+ ['Registered deaths','deaths'],['Mid-year population','pop'],['% of population aged 65+','p65'],
+ ['Under-five mortality rate, true estimate (deaths per 1,000 live births)','u5'],['Under-five mortality rate, registered (deaths per 1,000 live births). Model 1 only','u5r']
+];
+(function(){
+  var h='<table class="tbl"><thead><tr><th scope="col">Input</th>'+SEXES.map(function(s){return '<th scope="col">'+s+'</th>'}).join('')+'</tr></thead><tbody>';
+  ROWS.forEach(function(r,i){h+='<tr><th scope="row">'+r[0]+'</th>'+SEXES.map(function(s,j){return '<td>'+inp(i,j,r[0]+', '+s)+'</td>'}).join('')+'</tr>'});
+  h+='<tr class="sec"><th colspan="4" scope="colgroup">Calculated from your inputs</th></tr>';
+  [['Registered crude death rate (per 1,000)','cdr'],['Registered crude death rate squared','cdr2'],['Natural log of true under-five mortality rate','ln'],['Completeness of under-five death registration','compl']].forEach(function(r){
+    h+='<tr><th scope="row">'+r[0]+'</th>'+SEXES.map(function(s,j){return '<td class="calc" data-k="'+r[1]+j+'"></td>'}).join('')+'</tr>'});
+  h+='<tr class="sec"><th colspan="4" scope="colgroup">Random effects (filled from the country, editable)</th></tr>';
+  ['Random effects, Model 1','Random effects, Model 2'].forEach(function(r,i){
+    h+='<tr><th scope="row">'+r+'</th>'+SEXES.map(function(s,j){return '<td>'+inp(5+i,j,r+', '+s,' data-re="1"')+'</td>'}).join('')+'</tr>'});
+  $('#g').innerHTML=h+'</tbody></table>';
+  var rh='<table class="tbl"><thead><tr><th scope="col">Result</th>'+SEXES.map(function(s){return '<th scope="col">'+s+'</th>'}).join('')+'</tr></thead><tbody>';
+  ['Model 1','Model 2'].forEach(function(m,i){rh+='<tr><th scope="row">'+m+': predicted completeness</th>'+SEXES.map(function(s,j){return '<td class="calc" style="font-weight:600" data-k="res'+i+'-'+j+'"></td>'}).join('')+'</tr>'});
+  $('#res').innerHTML=rh+'</tbody></table>';
+})();
+var G=$('#g');
+function setRE(idx){
+  for(var j=0;j<3;j++)for(var m=0;m<2;m++){
+    var v=idx===''?0:RE[idx][RE_COL[j][m]];
+    G.querySelector('input[data-r="'+(5+m)+'"][data-c="'+j+'"]').value=String(v);
+  }
+}
+setRE('');
+$('#country').addEventListener('change',function(){setRE(this.value);refresh()});
+function set(k,t){var el=G.querySelector('[data-k="'+k+'"]')||document.querySelector('[data-k="'+k+'"]');if(el)el.textContent=t}
+function calc(){
+  var g=readGrid(G),year=num($('#year').value),out=[],needs=[];
+  for(var j=0;j<3;j++){
+    var deaths=(g[0]||[])[j],pop=(g[1]||[])[j],p65=(g[2]||[])[j],u5=(g[3]||[])[j],u5r=(g[4]||[])[j];
+    var re1=(g[5]||[])[j],re2=(g[6]||[])[j];
+    var cdr=(isFinite(deaths)&&isFinite(pop)&&pop>0)?deaths/pop*1000:NaN;
+    var u5p=(isFinite(u5)&&u5>0)?u5/1000:NaN, u5rp=(isFinite(u5r)&&u5r>=0)?u5r/1000:NaN;
+    var lnU=isFinite(u5p)?Math.log(u5p):NaN, compl=(isFinite(u5p)&&isFinite(u5rp))?u5rp/u5p:NaN;
+    var base={cdr:cdr,p65:isFinite(p65)?p65/100:NaN,lnU5:lnU,year:year,compl:compl};
+    var r=[null,null],miss=[[],[]];
+    if(!isFinite(cdr))miss[0].push('deaths and population'),miss[1].push('deaths and population');
+    if(!isFinite(base.p65)){miss[0].push('% aged 65+');miss[1].push('% aged 65+')}
+    if(!isFinite(lnU)){miss[0].push('true under-five mortality rate');miss[1].push('true under-five mortality rate')}
+    if(!isFinite(year)){miss[0].push('year');miss[1].push('year')}
+    if(!isFinite(compl))miss[0].push('registered under-five mortality rate');
+    [0,1].forEach(function(m){
+      if(!miss[m].length){var inp0=Object.assign({},base,{re:isFinite(m?re2:re1)?(m?re2:re1):0});r[m]=predict(j,m,inp0)}
+      else if(miss[m].length<5&&(isFinite(deaths)||isFinite(pop)||isFinite(p65)||isFinite(u5)))needs.push(SEXES[j]+', Model '+(m+1)+': add '+miss[m].join(', '));
+    });
+    out[j]={cdr:cdr,lnU:lnU,compl:compl,r:r,base:base};
+  }
+  return {out:out,needs:needs,year:year};
+}
+function refresh(){
+  flagInvalid(G);
+  $$('input[data-re]',G).forEach(function(el){var v=el.value.trim();el.setAttribute('aria-invalid',(v!==''&&isNaN(num(v)))?'true':'false')});
+  var b1=$$('input[aria-invalid="true"]',G).length>0;var yv=$('#year').value.trim();var yb=yv!==''&&!(num(yv)>=1900&&num(yv)<=2100);
+  $('#year').setAttribute('aria-invalid',yb?'true':'false');$('#bad').hidden=!(b1||yb);
+  var c=calc();
+  for(var j=0;j<3;j++){var o=c.out[j];
+    set('cdr'+j,isFinite(o.cdr)?fmt(o.cdr,2):'');set('cdr2'+j,isFinite(o.cdr)?fmt(o.cdr*o.cdr,2):'');
+    set('ln'+j,isFinite(o.lnU)?o.lnU.toFixed(3):'');set('compl'+j,isFinite(o.compl)?(o.compl*100).toFixed(0)+'%':'');
+    for(var m=0;m<2;m++)set('res'+m+'-'+j,o.r[m]?(o.r[m].p*100).toFixed(1)+'%':'');
+  }
+  $('#need').textContent=c.needs.length?'To see all results: '+c.needs.join('. ')+'.':'';
+}
+document.addEventListener('input',refresh);enablePaste(G);
+// random effects table
+var built=false;
+function buildRE(filter){
+  var f=(filter||'').toLowerCase();
+  var h='<table class="tbl"><thead><tr><th scope="col">Country</th><th scope="col">Code</th><th scope="col">Model 1, both</th><th scope="col">Model 2, both</th><th scope="col">Model 1, male</th><th scope="col">Model 2, male</th><th scope="col">Model 1, female</th><th scope="col">Model 2, female</th></tr></thead><tbody>';
+  RE.forEach(function(r){if(f&&r[0].toLowerCase().indexOf(f)<0&&r[1].toLowerCase().indexOf(f)<0)return;
+    h+='<tr><th scope="row">'+r[0]+'</th><td class="calc" style="text-align:left">'+r[1]+'</td>'+r.slice(2).map(function(v){return '<td class="calc">'+v.toFixed(3)+'</td>'}).join('')+'</tr>'});
+  $('#retbl').innerHTML=h+'</tbody></table>';
+}
+$('#re').addEventListener('toggle',function(){if(this.open&&!built){buildRE($('#q').value);built=true}});
+$('#q').addEventListener('input',function(){buildRE(this.value)});
+$('#dlre').addEventListener('click',function(){
+  var rows=[['Country','Code','Random effects - Model 1 - Both','Random effects - Model 2 - Both','Random effects - Model 1 - Male','Random effects - Model 2 - Male','Random effects - Model 1 - Female','Random effects - Model 2 - Female']].concat(RE);
+  download('random-effects-by-country.csv',toCsv(rows));say('Random effects table downloaded.');
+});
+function csv(){
+  var g=readGrid(G),c=calc(),ci=$('#country').value;
+  var rows=[['Calculating completeness: Adair-Lopez method'],['Country',ci===''?'Not listed':RE[ci][0]],['Year',$('#year').value],[],['Inputs'].concat(SEXES)];
+  ROWS.forEach(function(r,i){rows.push([r[0]].concat([0,1,2].map(function(j){return val((g[i]||[])[j])})))});
+  rows.push([]);rows.push(['Calculated'].concat(SEXES));
+  rows.push(['Registered crude death rate (per 1,000)'].concat(c.out.map(function(o){return isFinite(o.cdr)?Math.round(o.cdr*1e4)/1e4:''})));
+  rows.push(['Completeness of under-five death registration (ratio)'].concat(c.out.map(function(o){return isFinite(o.compl)?Math.round(o.compl*1e4)/1e4:''})));
+  rows.push([]);rows.push(['Random effects used'].concat(SEXES));
+  [5,6].forEach(function(r,i){rows.push(['Model '+(i+1)].concat([0,1,2].map(function(j){return val((g[r]||[])[j])})))});
+  rows.push([]);rows.push(['Predicted completeness (%)'].concat(SEXES));
+  [0,1].forEach(function(m){rows.push(['Model '+(m+1)].concat(c.out.map(function(o){return o.r[m]?Math.round(o.r[m].p*1000)/10:''})))});
+  if(!c.out.some(function(o){return o.r[0]||o.r[1]})){say('Enter data to get at least one result first.');return null}
+  return rows;
+}
+wireToolbar({name:'completeness-adair-lopez',csv:csv,clear:function(){$$('input.numin,input[data-r]').forEach(function(e){e.value=''});$('#country').value='';setRE('');refresh()}});
+refresh();
+
+</script>
+</body>
+</html>
