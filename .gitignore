@@ -1,0 +1,17 @@
+# R and RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Rapp.history
+.Ruserdata
+
+# Local deployment records from rsconnect (manifest.json is NOT ignored)
+rsconnect/
+
+# Local Claude Code and editor settings
+.claude/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
