@@ -67,7 +67,7 @@ instructions_ui <- div(
 )
 
 ui <- page_navbar(
-  title = "Mortality data preparation",
+  title = "Mortality Data Flowcharts and Tools",
   id = "tabs",
   theme = bs_theme(version = 5, bg = "#f5f7f8", fg = "#15262e", primary = "#1b57c7"),
   fillable = TRUE,
